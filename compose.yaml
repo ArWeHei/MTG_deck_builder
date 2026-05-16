@@ -1,0 +1,12 @@
+services:
+  mtg-deckbuilder:
+    build:
+      context: .
+      dockerfile: Containerfile
+    env_file:
+      - .env
+    environment:
+      - SQLITE_PATH=/data/mtg.db
+    volumes:
+      - ./data:/data
+    command: ["build", "--commander", "Atraxa, Praetors' Voice"]

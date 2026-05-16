@@ -1,0 +1,15 @@
+"""Collection model definitions."""
+
+from pydantic import BaseModel
+
+
+class CollectionItem(BaseModel):
+    """Single owned-card row imported from collection sources."""
+
+    scryfall_id: str
+    quantity: int = 1
+    foil: bool = False
+    condition: str | None = None
+    language: str | None = None
+    purchase_price: float | None = None
+    manabox_id: str | None = None
