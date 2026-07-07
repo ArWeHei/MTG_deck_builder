@@ -13,5 +13,4 @@ class Card(BaseModel):
     type_line: str | None = None
     oracle_text: str | None = None
     color_identity: list[str] = Field(default_factory=list)
-    legal_commander: bool = True
     raw: dict = Field(default_factory=dict)

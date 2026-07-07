@@ -85,6 +85,11 @@ This repository contains an MTG Commander deck builder driven by a local card co
 - Use docstrings in Google style throughout the repository for modules, classes, and public functions/methods.
 - Include `Args:`, `Returns:`, and `Raises:` sections when applicable.
 - Keep docstrings concise and focused on behavior/contract rather than implementation details.
+- Use structured logging with multiple levels.
+- Reserve TRACE level for complete API call logging (request and response metadata/payloads where safe).
+- Log workflow progress and major logical steps at `INFO` level.
+- Use DEBUG level for low-level logical flow, state transitions, and internal decision details.
+- Log every LLM query payload and every LLM response payload at DEBUG level.
 - Example:
 	```python
 	def build_deck(commander: str, budget: int) -> list[str]:

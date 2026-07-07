@@ -10,6 +10,7 @@ class DeckCard(BaseModel):
     name: str
     quantity: int = 1
     role: str = "mainboard"
+    reasoning: str | None = None
 
 
 class DeckResult(BaseModel):

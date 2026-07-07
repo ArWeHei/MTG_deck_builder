@@ -13,3 +13,6 @@ class DeckBuildState(TypedDict):
     selected_ids: list[str]
     validation_errors: list[str]
     role_quotas: dict[str, int]
+    card_reasoning: dict[str, str]
+    strategies: list[dict[str, object]]
+    selected_strategy: dict[str, object] | None

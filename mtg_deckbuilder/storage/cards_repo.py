@@ -17,17 +17,37 @@ class CardsRepo:
 
         self.conn = conn
 
-    def upsert_card(self, card: dict[str, Any]) -> None:
-        """Insert or update one card and synchronize the FTS index.
+    def upsert_cards(self, cards: list[dict[str, Any]]) -> None:
+        """Insert or update cards and synchronize the FTS index.
 
         Args:
-            card: Raw Scryfall card payload.
+            cards: Raw Scryfall card payloads.
+
+        Note:
+            This method uses executemany with upsert logic for efficient batch processing and to ensure
+            the FTS index remains consistent with the cards table. In the future, consider using a single
+            UPSERT with a VALUES clause if supported by the SQLite version in use for better efficiency.
         """
 
-        color_identity = json.dumps(card.get("color_identity", []))
-        legalities = json.dumps(card.get("legalities", {}))
-        raw = json.dumps(card)
-        self.conn.execute(
+        if not cards:
+            return
+
+        card_rows = [
+            (
+                card["id"],
+                card.get("oracle_id"),
+                card.get("name"),
+                card.get("mana_cost"),
+                card.get("cmc"),
+                card.get("type_line"),
+                card.get("oracle_text"),
+                json.dumps(card.get("color_identity", [])),
+                json.dumps(card.get("legalities", {})),
+                json.dumps(card),
+            )
+            for card in cards
+        ]
+        self.conn.executemany(
             """
             INSERT INTO cards (
                 scryfall_id, oracle_id, name, mana_cost, cmc, type_line,
@@ -45,39 +65,28 @@ class CardsRepo:
                 raw=excluded.raw,
                 fetched_at=CURRENT_TIMESTAMP
             """,
-            (
-                card["id"],
-                card.get("oracle_id"),
-                card.get("name"),
-                card.get("mana_cost"),
-                card.get("cmc"),
-                card.get("type_line"),
-                card.get("oracle_text"),
-                color_identity,
-                legalities,
-                raw,
-            ),
+            card_rows,
         )
-        self.conn.execute(
-            """
-            INSERT INTO cards_fts (rowid, scryfall_id, name, oracle_text, type_line)
-            VALUES (
-                (SELECT rowid FROM cards WHERE scryfall_id = ?),
-                ?, ?, ?, ?
-            )
-            ON CONFLICT(rowid) DO UPDATE SET
-                scryfall_id=excluded.scryfall_id,
-                name=excluded.name,
-                oracle_text=excluded.oracle_text,
-                type_line=excluded.type_line
-            """,
+
+        fts_rows = [
             (
                 card["id"],
                 card["id"],
                 card.get("name", ""),
                 card.get("oracle_text", ""),
                 card.get("type_line", ""),
-            ),
+            )
+            for card in cards
+        ]
+        self.conn.executemany(
+            """
+            INSERT OR REPLACE INTO cards_fts (rowid, scryfall_id, name, oracle_text, type_line)
+            VALUES (
+                (SELECT rowid FROM cards WHERE scryfall_id = ?),
+                ?, ?, ?, ?
+            )
+            """,
+            fts_rows,
         )
 
     def get_card(self, scryfall_id: str) -> sqlite3.Row | None:

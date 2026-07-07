@@ -2,13 +2,18 @@
 
 import asyncio
 import csv
+import logging
 from dataclasses import dataclass
 from pathlib import Path
+
+from tqdm import tqdm
 
 from mtg_deckbuilder.cards.scryfall_client import ScryfallClient
 from mtg_deckbuilder.models.collection import CollectionItem
 from mtg_deckbuilder.storage.cards_repo import CardsRepo
 from mtg_deckbuilder.storage.collection_repo import CollectionRepo
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -108,7 +113,7 @@ def _read_csv_rows(csv_path: Path) -> list[CollectionItem]:
 
 
 async def _hydrate_cards(client: ScryfallClient, cards_repo: CardsRepo, ids: list[str]) -> None:
-    """Fetch and cache card details for the provided ids.
+    """Fetch and cache card details in the cards_repo for the provided ids.
 
     Args:
         client: Async Scryfall API client.
@@ -118,11 +123,13 @@ async def _hydrate_cards(client: ScryfallClient, cards_repo: CardsRepo, ids: lis
 
     chunk_size = 75
     unique_ids = sorted(set(ids))
-    for idx in range(0, len(unique_ids), chunk_size):
+    logger.info("Card information is now fetched from Scryfall for %d unique cards.", len(unique_ids))
+
+    chunk_starts = range(0, len(unique_ids), chunk_size)
+    for idx in tqdm(chunk_starts, total=len(chunk_starts), desc="Hydrating cards", unit="chunk"):
         chunk = unique_ids[idx : idx + chunk_size]
         data = await client.get_cards_collection(chunk)
-        for card in data:
-            cards_repo.upsert_card(card)
+        cards_repo.upsert_cards(data)
 
 
 def import_manabox_csv(
@@ -133,7 +140,8 @@ def import_manabox_csv(
     scryfall_client: ScryfallClient,
     mode: str,
 ) -> ImportResult:
-    """Import a ManaBox CSV file and persist owned-card rows.
+    """Import a ManaBox CSV file and write owned-card rows to the collection_repo
+    and card_repo.
 
     Args:
         csv_path: Path to the source CSV file.
@@ -158,7 +166,7 @@ def import_manabox_csv(
         asyncio.run(_hydrate_cards(scryfall_client, cards_repo, ids))
 
     if mode == "replace":
-        collection_repo.replace_all()
+        collection_repo.delete_all()
 
     collection_repo.bulk_upsert(rows, merge=(mode == "merge"))
     return ImportResult(rows_processed=len(rows), unique_cards=len(set(ids)))

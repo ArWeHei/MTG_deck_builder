@@ -41,8 +41,11 @@ class DecksRepo:
         deck_id = int(cur.lastrowid)
         for card in deck.cards:
             self.conn.execute(
-                "INSERT INTO deck_cards (deck_id, scryfall_id, quantity, role) VALUES (?, ?, ?, ?)",
-                (deck_id, card.scryfall_id, card.quantity, card.role),
+                """
+                INSERT INTO deck_cards (deck_id, scryfall_id, quantity, role, reasoning)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (deck_id, card.scryfall_id, card.quantity, card.role, card.reasoning),
             )
         return deck_id
 
